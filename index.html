@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Luz a través del vidrio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,300;0,600;1,300;1,600&family=Cinzel:wght@300;400&family=IM+Fell+English:ital@1&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+:root {
+–glass-bg:  rgba(255,255,255,0.042);
+–glass-bdr: rgba(255,255,255,0.11);
+–glass-hi:  rgba(255,255,255,0.20);
+}
+
+html, body {
+width:100%; height:100%;
+overflow-x:hidden;
+background:#02020a;
+cursor:none;
+}
+
+#bg {
+position:fixed; inset:0;
+width:100%; height:100%;
+z-index:0;
+}
+
+/* ── velo ── */
+.velo {
+position:fixed; inset:0; z-index:1; pointer-events:none;
+background:
+radial-gradient(ellipse 100% 65% at 50% 0%,  rgba(0,0,0,0) 0%, rgba(2,2,10,.72) 100%),
+radial-gradient(ellipse 100% 55% at 50% 100%, rgba(2,2,10,.9) 0%, rgba(0,0,0,0) 100%);
+}
+.grain {
+position:fixed; inset:0; z-index:2; pointer-events:none; opacity:.045;
+background-image:url(“data:image/svg+xml,%3Csvg viewBox=‘0 0 200 200’ xmlns=‘http://www.w3.org/2000/svg’%3E%3Cfilter id=‘n’%3E%3CfeTurbulence type=‘fractalNoise’ baseFrequency=‘0.88’ numOctaves=‘4’ stitchTiles=‘stitch’/%3E%3C/filter%3E%3Crect width=‘100%25’ height=‘100%25’ filter=‘url(%23n)’/%3E%3C/svg%3E”);
+mix-blend-mode:overlay;
+}
+
+/* ── cursor ── */
+#cur {
+position:fixed; z-index:999;
+width:7px; height:7px; border-radius:50%;
+background:rgba(255,255,255,.85);
+pointer-events:none;
+transform:translate(-50%,-50%);
+mix-blend-mode:overlay;
+transition:width .3s ease,height .3s ease;
+}
+#cur-ring {
+position:fixed; z-index:998;
+width:38px; height:38px; border-radius:50%;
+border:1px solid rgba(255,255,255,.2);
+pointer-events:none;
+transform:translate(-50%,-50%);
+}
+
+/* ── layout ── */
+.page {
+position:relative; z-index:3;
+min-height:100vh;
+display:flex; flex-direction:column;
+align-items:center; justify-content:center;
+padding:6rem 2rem 8rem;
+}
+
+/* ════════════════════════════════════════
+GLASS HERO
+════════════════════════════════════════ */
+.glass-hero {
+position:relative;
+width:min(780px,92vw);
+padding:5rem 5rem 4.5rem;
+border-radius:2px;
+background:var(–glass-bg);
+backdrop-filter:blur(32px) saturate(145%) brightness(1.07);
+-webkit-backdrop-filter:blur(32px) saturate(145%) brightness(1.07);
+border:1px solid var(–glass-bdr);
+box-shadow:
+0 40px 120px rgba(0,0,0,.55),
+0  8px  32px rgba(0,0,0,.35),
+inset 0 1px 0 var(–glass-hi),
+inset 1px 0 0 rgba(255,255,255,.05),
+inset 0 -1px 0 rgba(255,255,255,.03);
+overflow:hidden;
+
+transition:opacity 1.6s ease, transform 1.6s cubic-bezier(.16,1,.3,1);
+@starting-style { opacity:0; transform:translateY(28px) scale(.976); }
+}
+
+/* ── aristas ── */
+.corner {
+position:absolute; width:16px; height:16px;
+border-color:rgba(255,255,255,.2); border-style:solid;
+}
+.tl{top:1.2rem;left:1.2rem;border-width:1px 0 0 1px}
+.tr{top:1.2rem;right:1.2rem;border-width:1px 1px 0 0}
+.bl{bottom:1.2rem;left:1.2rem;border-width:0 0 1px 1px}
+.br{bottom:1.2rem;right:1.2rem;border-width:0 1px 1px 0}
+
+/* ════════════════════════════════════════
+PRISM OVERLAY — dibujado en canvas
+(sin keyframes de opacity)
+════════════════════════════════════════ */
+#prism-canvas {
+position:absolute;
+inset:0;
+width:100%; height:100%;
+pointer-events:none;
+z-index:1;
+/* el canvas JS maneja todo el movimiento */
+}
+
+/* Reflejo de borde superior — continuo, sin parpadeo */
+.top-shine {
+position:absolute;
+top:0; left:0; right:0; height:1px;
+background:linear-gradient(
+90deg,
+transparent 0%,
+rgba(255,255,255,.22) 20%,
+rgba(255,255,255,.55) 50%,
+rgba(255,255,255,.22) 80%,
+transparent 100%
+);
+/* NO animation aquí — lo movemos con transform en CSS continuo */
+animation: shine-drift 20s ease-in-out infinite;
+}
+@keyframes shine-drift {
+0%   { opacity:.45; transform:scaleX(.6) translateX(-15%); }
+50%  { opacity:.85; transform:scaleX(1)  translateX(0);    }
+100% { opacity:.45; transform:scaleX(.6) translateX(15%);  }
+}
+
+/* ════════════════════════════════════════
+CONTENIDO
+════════════════════════════════════════ */
+.overline {
+position:relative; z-index:2;
+font-family:‘Cinzel’,serif; font-weight:300;
+font-size:clamp(.52rem,.9vw,.66rem);
+letter-spacing:.55em; text-transform:uppercase;
+color:rgba(255,255,255,.22);
+margin-bottom:2.75rem;
+display:flex; align-items:center; gap:1.2rem;
+transition:opacity 1.4s ease .3s;
+@starting-style { opacity:0; }
+}
+.over-rule { display:block; height:1px; width:26px; background:rgba(255,255,255,.15); }
+
+.main-title {
+position:relative; z-index:2;
+font-family:‘Cormorant’,serif; font-weight:300;
+font-size:clamp(3.5rem,10vw,8.5rem);
+line-height:.88; letter-spacing:-.03em;
+color:rgba(255,255,255,.88);
+transition:opacity 1.4s ease .15s, transform 1.4s cubic-bezier(.16,1,.3,1) .15s;
+@starting-style { opacity:0; transform:translateY(18px); }
+}
+.main-title .ital {
+display:block; font-style:italic; font-weight:300;
+font-size:.5em; letter-spacing:.05em;
+color:rgba(255,255,255,.42); margin-top:.28em;
+font-family:‘IM Fell English’,serif;
+}
+
+.inner-rule {
+position:relative; z-index:2;
+display:block; width:100%; height:1px; margin:2.5rem 0;
+background:linear-gradient(90deg,transparent,rgba(255,255,255,.1) 40%,rgba(255,255,255,.2) 50%,rgba(255,255,255,.1) 60%,transparent);
+transition:opacity 1.2s ease .5s, transform 1.2s ease .5s;
+@starting-style { opacity:0; transform:scaleX(.3); }
+}
+
+.body-text {
+position:relative; z-index:2;
+font-family:‘Cormorant’,serif; font-weight:300;
+font-size:clamp(1rem,1.8vw,1.22rem);
+line-height:1.95; color:rgba(255,255,255,.4); letter-spacing:.02em;
+transition:opacity 1.4s ease .55s;
+@starting-style { opacity:0; }
+}
+.body-text em { font-style:italic; color:rgba(255,255,255,.6); }
+
+/* ── pills ── */
+.pill-row {
+position:relative; z-index:2;
+display:flex; gap:.5rem; flex-wrap:wrap; margin-top:2.75rem;
+transition:opacity 1.2s ease .7s;
+@starting-style { opacity:0; }
+}
+.pill {
+font-family:‘Cinzel’,serif; font-weight:300;
+font-size:.58rem; letter-spacing:.28em; text-transform:uppercase;
+padding:.5rem 1.3rem; border-radius:100px;
+border:1px solid rgba(255,255,255,.09);
+background:rgba(255,255,255,.025);
+color:rgba(255,255,255,.28); cursor:pointer;
+backdrop-filter:blur(4px);
+transition:all .6s ease;
+}
+.pill:hover { border-color:rgba(255,255,255,.25); color:rgba(255,255,255,.7); background:rgba(255,255,255,.06); }
+.pill.on    { border-color:rgba(255,255,255,.32); color:rgba(255,255,255,.82); background:rgba(255,255,255,.08); }
+
+/* ── speed ── */
+.controls {
+position:relative; z-index:2;
+display:flex; align-items:center; gap:1.4rem; margin-top:2rem;
+opacity:.32; transition:opacity .4s ease;
+}
+.controls:hover { opacity:.68; }
+.ctrl-label {
+font-family:‘Cinzel’,serif; font-weight:300;
+font-size:.52rem; letter-spacing:.35em; text-transform:uppercase;
+color:rgba(255,255,255,.55);
+}
+input[type=range]{
+-webkit-appearance:none; width:110px; height:1px;
+background:rgba(255,255,255,.18); outline:none;
+}
+input[type=range]::-webkit-slider-thumb{
+-webkit-appearance:none; width:9px; height:9px;
+border-radius:50%; background:rgba(255,255,255,.65); cursor:pointer;
+transition:transform .2s ease;
+}
+input[type=range]::-webkit-slider-thumb:hover { transform:scale(1.5); }
+
+/* ════════════════════════════════════════
+PANELES FLOTANTES
+════════════════════════════════════════ */
+.fg {
+position:absolute; border-radius:2px; pointer-events:none;
+backdrop-filter:blur(10px);
+}
+.fg-l {
+width:240px; height:320px; top:14%; left:-72px; z-index:-1;
+background:rgba(255,255,255,.016); border:1px solid rgba(255,255,255,.06);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.09);
+animation:drift-l 20s ease-in-out infinite;
+}
+.fg-r {
+width:190px; height:260px; bottom:12%; right:-55px; z-index:-1;
+background:rgba(255,255,255,.013); border:1px solid rgba(255,255,255,.05);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.07);
+animation:drift-r 24s ease-in-out infinite;
+}
+@keyframes drift-l { 0%,100%{transform:translateY(0) rotate(-.4deg)} 50%{transform:translateY(-16px) rotate(.3deg)} }
+@keyframes drift-r { 0%,100%{transform:translateY(0) rotate(.35deg)} 50%{transform:translateY(13px) rotate(-.25deg)} }
+
+/* ════════════════════════════════════════
+SECCIÓN 2
+════════════════════════════════════════ */
+.section2 {
+position:relative; z-index:3;
+padding:5rem 2rem 8rem;
+display:flex; flex-direction:column; align-items:center; gap:1.5rem;
+}
+
+.glass-trio {
+display:grid; grid-template-columns:repeat(3,1fr);
+gap:1px; width:min(780px,92vw);
+}
+@media(max-width:680px){ .glass-trio{grid-template-columns:1fr} }
+
+.glass-card {
+padding:2.75rem 2rem;
+background:var(–glass-bg);
+border:1px solid var(–glass-bdr);
+backdrop-filter:blur(20px) saturate(130%);
+-webkit-backdrop-filter:blur(20px) saturate(130%);
+position:relative; overflow:hidden;
+transition:background .5s ease, border-color .5s ease;
+
+animation:gc-enter linear both;
+animation-timeline:view();
+animation-range:entry 0% entry 45%;
+}
+.glass-card:nth-child(2){animation-range:entry 8% entry 53%}
+.glass-card:nth-child(3){animation-range:entry 16% entry 61%}
+.glass-card:hover{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.18)}
+@keyframes gc-enter{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:translateY(0)}}
+
+.glass-card::before{
+content:’’; position:absolute; top:0;left:0;right:0;height:1px;
+background:linear-gradient(90deg,transparent,rgba(255,255,255,.3) 50%,transparent);
+}
+/* sweep en hover — continuo, sin flash */
+.glass-card::after{
+content:’’; position:absolute; top:0;bottom:0; width:60px;
+background:linear-gradient(90deg,transparent,rgba(255,255,255,.035),transparent);
+left:-60px; transition:left 1.1s cubic-bezier(.16,1,.3,1);
+}
+.glass-card:hover::after{left:110%}
+
+.gc-label{font-family:‘Cinzel’,serif;font-weight:300;font-size:.56rem;letter-spacing:.42em;text-transform:uppercase;color:rgba(255,255,255,.2);margin-bottom:1.5rem}
+.gc-title{font-family:‘Cormorant’,serif;font-style:italic;font-weight:300;font-size:clamp(1.2rem,2.3vw,1.6rem);color:rgba(255,255,255,.68);margin-bottom:.85rem;line-height:1.2}
+.gc-body{font-family:‘Cormorant’,serif;font-weight:300;font-size:clamp(.88rem,1.4vw,1.02rem);color:rgba(255,255,255,.28);line-height:1.88}
+
+.glass-quote{
+width:min(780px,92vw); padding:3.5rem 4rem;
+background:rgba(255,255,255,.025);
+border:1px solid rgba(255,255,255,.08);
+backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+position:relative; overflow:hidden;
+animation:gc-enter linear both; animation-timeline:view(); animation-range:entry 0% entry 40%;
+}
+.glass-quote::before{content:’’;position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.25) 50%,transparent)}
+.quote-text{font-family:‘IM Fell English’,serif;font-style:italic;font-size:clamp(1.1rem,2.3vw,1.6rem);color:rgba(255,255,255,.45);line-height:1.78;text-align:center}
+.quote-attr{font-family:‘Cinzel’,serif;font-weight:300;font-size:.56rem;letter-spacing:.42em;text-transform:uppercase;color:rgba(255,255,255,.16);text-align:center;margin-top:1.5rem}
+
+/* ── footer ── */
+.footer{position:relative;z-index:3;padding:4rem 2rem 5rem;text-align:center;border-top:1px solid rgba(255,255,255,.045)}
+.footer-name{font-family:‘Cormorant’,serif;font-weight:600;font-size:clamp(1.4rem,4vw,2.4rem);letter-spacing:.18em;color:rgba(255,255,255,.15);animation:gc-enter linear both;animation-timeline:view();animation-range:entry 0% entry 60%}
+.footer-sub{font-family:‘Cinzel’,serif;font-weight:300;font-size:.53rem;letter-spacing:.5em;color:rgba(255,255,255,.09);margin-top:1rem;text-transform:uppercase}
+</style>
+
+</head>
+<body>
+
+<div id="cur"></div>
+<div id="cur-ring"></div>
+<canvas id="bg"></canvas>
+<div class="velo"></div>
+<div class="grain"></div>
+
+<!-- ═══ HERO ═══ -->
+
+<div class="page">
+  <div class="glass-hero">
+    <div class="corner tl"></div>
+    <div class="corner tr"></div>
+    <div class="corner bl"></div>
+    <div class="corner br"></div>
+
+```
+<!-- Línea de reflejo superior -->
+<div class="top-shine"></div>
+
+<!-- Canvas de rayos del prisma — JS lo dibuja frame a frame -->
+<canvas id="prism-canvas"></canvas>
+
+<!-- Paneles fantasma -->
+<div class="fg fg-l"></div>
+<div class="fg fg-r"></div>
+
+<div class="overline">
+  <span class="over-rule"></span>
+  Luz · Refracción · Vidrio
+  <span class="over-rule"></span>
+</div>
+
+<h1 class="main-title">
+  Shader
+  <span class="ital">a través del vidrio</span>
+</h1>
+
+<span class="inner-rule"></span>
+
+<p class="body-text">
+  La luz no atraviesa el vidrio sin cambiar —<br>
+  se <em>dobla</em>, se <em>separa</em>, se <em>dispersa</em> en sus colores.<br>
+  Esto es un shader que respira.
+</p>
+
+<div class="pill-row">
+  <button class="pill on" onclick="setShader(0,this)">Prisma</button>
+  <button class="pill"    onclick="setShader(1,this)">Aurora</button>
+  <button class="pill"    onclick="setShader(2,this)">Seda</button>
+  <button class="pill"    onclick="setShader(3,this)">Ámbar</button>
+  <button class="pill"    onclick="setShader(4,this)">Cosmos</button>
+</div>
+
+<div class="controls">
+  <span class="ctrl-label">Velocidad</span>
+  <input type="range" id="spd" min="1" max="20" value="2">
+</div>
+```
+
+  </div>
+</div>
+
+<!-- ═══ SECCIÓN 2 ═══ -->
+
+<div class="section2">
+  <div class="glass-trio">
+    <div class="glass-card">
+      <div class="gc-label">I · Óptica</div>
+      <div class="gc-title">Refracción<br>del color</div>
+      <div class="gc-body">La luz blanca contiene todos los colores. El vidrio los separa por frecuencia. El prisma los revela.</div>
+    </div>
+    <div class="glass-card">
+      <div class="gc-label">II · GPU</div>
+      <div class="gc-title">Fragment<br>Shader</div>
+      <div class="gc-body">Cada pixel es un cálculo matemático. La GPU los procesa en paralelo, millones por segundo.</div>
+    </div>
+    <div class="glass-card">
+      <div class="gc-label">III · Forma</div>
+      <div class="gc-title">Glassmorphism<br>puro</div>
+      <div class="gc-body">Sin imágenes. Blur, saturación, transparencia y bordes de luz — todo CSS nativo, cero librerías.</div>
+    </div>
+  </div>
+
+  <div class="glass-quote">
+    <div class="quote-text">
+      "Así como la luz que atraviesa el cristal<br>
+      no rompe lo que toca sino lo transforma —<br>
+      la belleza no destruye, <em>revela.</em>"
+    </div>
+    <div class="quote-attr">Anónimo · sobre la óptica de Newton</div>
+  </div>
+</div>
+
+<div class="footer">
+  <div class="footer-name">SHADER BEBÉ</div>
+  <div class="footer-sub">Luz · Vidrio · Refracción · 2025</div>
+</div>
+
+<script>
+/* ════════════════════════════════════════
+   CURSOR CON LERP
+════════════════════════════════════════ */
+const curEl  = document.getElementById('cur');
+const ringEl = document.getElementById('cur-ring');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove', e=>{ mx=e.clientX; my=e.clientY; curEl.style.cssText+=`;left:${mx}px;top:${my}px`; });
+(function lerpRing(){
+  rx+=(mx-rx)*.1; ry+=(my-ry)*.1;
+  ringEl.style.left=rx+'px'; ringEl.style.top=ry+'px';
+  requestAnimationFrame(lerpRing);
+})();
+
+/* ════════════════════════════════════════
+   WEBGL — SHADER BACKGROUND
+════════════════════════════════════════ */
+const bgCanvas = document.getElementById('bg');
+let gl, prog, tLoc, rLoc, bgAnim;
+let bgTime=0, bgSpd=0.008;
+
+const VERT=`attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
+
+const FS=[
+/* 0 PRISMA */
+`precision highp float;
+uniform vec2 res; uniform float t;
+void main(){
+  vec2 uv=(gl_FragCoord.xy*2.-res)/min(res.x,res.y);
+  float lw=0.0014; vec3 col=vec3(0.);
+  for(int j=0;j<3;j++){
+    for(int i=0;i<5;i++){
+      col[j]+=lw*float(i*i)/abs(
+        fract(t-0.007*float(j)+float(i)*0.011)*5.
+        -length(uv)+mod(uv.x+uv.y,0.22)
+      );
+    }
+  }
+  col*=vec3(0.65,0.55,1.1); col=pow(col,vec3(0.72));
+  gl_FragColor=vec4(col,1.);
+}`,
+/* 1 AURORA */
+`precision highp float;
+uniform vec2 res; uniform float t;
+void main(){
+  vec2 uv=gl_FragCoord.xy/res; float v=0.;
+  for(float i=1.;i<6.;i++)
+    v+=sin(uv.x*i*3.2+t*i*.28)*cos(uv.y*i*1.8+t*.22)/i;
+  float r=sin(v*2.+t)*.5+.5,g=sin(v*2.+t+2.1)*.5+.5,b=sin(v*2.+t+4.2)*.5+.5;
+  vec3 col=mix(vec3(.02,.01,.06),vec3(r*.5+.05,g*.35+.15,b*.9+.1),.88);
+  gl_FragColor=vec4(col,1.);
+}`,
+/* 2 SEDA */
+`precision highp float;
+uniform vec2 res; uniform float t;
+void main(){
+  vec2 uv=(gl_FragCoord.xy*2.-res)/min(res.x,res.y),p=uv;
+  for(float i=1.;i<8.;i++){
+    p.x+=.38/i*sin(i*2.6*p.y+t+i*.4);
+    p.y+=.38/i*cos(i*2.1*p.x+t);
+  }
+  float r=sin(p.x+t)*.5+.5,g=sin(p.y+t*.65)*.5+.5,b=sin(p.x*.5+p.y*.5+t*.38)*.5+.5;
+  vec3 col=mix(vec3(.03,.01,.05),vec3(r*.6+.1,g*.4+.08,b*.85+.12),.9);
+  gl_FragColor=vec4(col,1.);
+}`,
+/* 3 ÁMBAR */
+`precision highp float;
+uniform vec2 res; uniform float t;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+void main(){
+  vec2 uv=gl_FragCoord.xy/res;
+  float v=n(uv*3.+t)*.5+n(uv*6.-t*.9)*.25+n(uv*12.+t*.45)*.125;
+  vec3 col=mix(vec3(.04,.02,.0),vec3(.55+v*.4,.28+v*.35,.04+v*.12),.92);
+  gl_FragColor=vec4(col,1.);
+}`,
+/* 4 COSMOS */
+`precision highp float;
+uniform vec2 res; uniform float t;
+float h(vec2 p){p=fract(p*vec2(234.34,435.345));p+=dot(p,p+34.23);return fract(p.x*p.y);}
+void main(){
+  vec2 uv=(gl_FragCoord.xy*2.-res)/min(res.x,res.y); vec3 col=vec3(0.);
+  for(int i=0;i<5;i++){float fi=float(i)+1.;vec2 q=uv*fi*1.1+vec2(t*.06*fi,t*.04*fi);col+=vec3(h(floor(q*4.))*.1/fi)*vec3(.35,.18,.9);}
+  float d=length(uv);
+  col+=.0015/max(abs(sin(d*7.-t)*.5+.5-.46),.001)*vec3(.5,.15,.9)*.12;
+  vec2 sp=floor(uv*55.+vec2(t*.25,0.));float st=h(sp);
+  if(st>.976){float br=sin(t*3.5*st+st*100.)*.5+.5;col+=vec3(br*.5,br*.65,br)*(st-.976)*22.;}
+  col=pow(col,vec3(.82));col=mix(vec3(.008,.0,.02),col,.96);
+  gl_FragColor=vec4(col,1.);
+}`
+];
+
+function comp(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s;}
+function buildBg(idx){
+  if(prog) gl.deleteProgram(prog);
+  prog=gl.createProgram();
+  gl.attachShader(prog,comp(gl.VERTEX_SHADER,VERT));
+  gl.attachShader(prog,comp(gl.FRAGMENT_SHADER,FS[idx]));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  const buf=gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const a=gl.getAttribLocation(prog,'p');
+  gl.enableVertexAttribArray(a);
+  gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+  tLoc=gl.getUniformLocation(prog,'t');
+  rLoc=gl.getUniformLocation(prog,'res');
+}
+function resizeBg(){
+  bgCanvas.width=window.innerWidth; bgCanvas.height=window.innerHeight;
+  if(gl) gl.viewport(0,0,bgCanvas.width,bgCanvas.height);
+}
+function bgFrame(){
+  bgAnim=requestAnimationFrame(bgFrame);
+  bgTime+=bgSpd;
+  if(!gl||!prog) return;
+  gl.uniform1f(tLoc,bgTime);
+  gl.uniform2f(rLoc,bgCanvas.width,bgCanvas.height);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+}
+gl=bgCanvas.getContext('webgl')||bgCanvas.getContext('experimental-webgl');
+buildBg(0); resizeBg();
+window.addEventListener('resize',()=>{ resizeBg(); resizePrism(); });
+bgFrame();
+
+document.getElementById('spd').addEventListener('input',function(){ bgSpd=this.value*0.002; });
+function setShader(idx,btn){
+  buildBg(idx);
+  document.querySelectorAll('.pill').forEach((b,i)=>b.classList.toggle('on',i===idx));
+}
+
+/* ════════════════════════════════════════
+   PRISM RAYS — canvas 2D, sin keyframes
+   Todo el movimiento es matemático y continuo.
+   No hay opacity que salte, todo va con sin().
+════════════════════════════════════════ */
+const pc   = document.getElementById('prism-canvas');
+const ctx2 = pc.getContext('2d');
+let pTime  = 0;
+
+// Colores espectrales del prisma
+const SPECTRUM = [
+  [255,  80,  80],  // rojo
+  [255, 165,  60],  // naranja
+  [230, 255,  70],  // amarillo
+  [ 70, 255, 160],  // verde
+  [ 70, 175, 255],  // cian
+  [160,  80, 255],  // violeta
+];
+
+function resizePrism(){
+  const hero = document.querySelector('.glass-hero');
+  if(!hero) return;
+  const r = hero.getBoundingClientRect();
+  pc.width  = r.width;
+  pc.height = r.height;
+}
+
+function drawPrism(){
+  ctx2.clearRect(0,0,pc.width,pc.height);
+
+  pTime += 0.00008; // como luz solar real: tardas minutos en notar que se movió
+
+  const W = pc.width;
+  const H = pc.height;
+
+  // Oscilación lateral muy lenta — un ciclo completo cada ~2 minutos
+  const beamCenterX = W * (0.48 + 0.06 * Math.sin(pTime * 0.04));
+  const beamAngle   = -0.04 + 0.015 * Math.sin(pTime * 0.03);
+
+  // Intensidad maestra — respira entre .45 y .72, sin pulso visible
+  const masterAlpha = 0.52 + 0.18 * (0.5 + 0.5 * Math.sin(pTime * 0.02));
+
+  SPECTRUM.forEach((rgb, i) => {
+    const spread   = 7;   // px de separación entre bandas
+    const width    = 4 + i * 0.5; // cada banda ligeramente diferente
+    const offset   = (i - SPECTRUM.length / 2) * spread;
+
+    // X de cada rayo en el centro del panel
+    const cx = beamCenterX + offset;
+
+    // Dispersión: los extremos se separan más (efecto prisma real)
+    const dispersion = offset * 0.18;
+
+    // Proyección del rayo con inclinación
+    const x0 = cx + dispersion - Math.sin(beamAngle) * H * 0.5;
+    const y0 = 0;
+    const x1 = cx + dispersion + Math.sin(beamAngle) * H * 0.5;
+    const y1 = H;
+
+    // Opacidad individual: cada banda tiene su propio ritmo suave
+    // sin() garantiza que NUNCA haya un cambio abrupto
+    const bandPhase = pTime + i * 0.55;
+    const bandAlpha = masterAlpha * (0.82 + 0.18 * Math.sin(bandPhase * 0.015));
+
+    // Gradiente longitudinal a lo largo del rayo
+    const grad = ctx2.createLinearGradient(x0, y0, x1, y1);
+    grad.addColorStop(0,   `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)`);
+    grad.addColorStop(0.2, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(bandAlpha * 0.35).toFixed(3)})`);
+    grad.addColorStop(0.5, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(bandAlpha * 0.55).toFixed(3)})`);
+    grad.addColorStop(0.8, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(bandAlpha * 0.35).toFixed(3)})`);
+    grad.addColorStop(1,   `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)`);
+
+    ctx2.save();
+    ctx2.globalCompositeOperation = 'screen';
+    ctx2.strokeStyle = grad;
+    ctx2.lineWidth   = width;
+    ctx2.beginPath();
+    ctx2.moveTo(x0, y0);
+    ctx2.lineTo(x1, y1);
+    ctx2.stroke();
+    ctx2.restore();
+  });
+
+  // Halo difuso del haz completo (la "entrada" de luz al vidrio)
+  const haloGrad = ctx2.createRadialGradient(
+    beamCenterX, H * 0.08, 0,
+    beamCenterX, H * 0.08, 60
+  );
+  const haloAlpha = masterAlpha * 0.07;
+  haloGrad.addColorStop(0, `rgba(255,255,255,${haloAlpha.toFixed(3)})`);
+  haloGrad.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx2.save();
+  ctx2.globalCompositeOperation = 'screen';
+  ctx2.fillStyle = haloGrad;
+  ctx2.beginPath();
+  ctx2.arc(beamCenterX, H * 0.08, 60, 0, Math.PI * 2);
+  ctx2.fill();
+  ctx2.restore();
+
+  requestAnimationFrame(drawPrism);
+}
+
+resizePrism();
+drawPrism();
+
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden) cancelAnimationFrame(bgAnim); else bgFrame();
+});
+</script>
+
+</body>
+</html>
